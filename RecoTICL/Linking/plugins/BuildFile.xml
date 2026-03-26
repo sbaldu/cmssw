@@ -1,3 +1,5 @@
+<use name="alpaka"/>
+<use name="xtd"/>
 <use name="CommonTools/Utils"/>
 <use name="DataFormats/CaloRecHit"/>
 <use name="DataFormats/Common"/>
@@ -11,6 +13,7 @@
 <use name="Geometry/CommonTopologies" source_only="1"/>
 <use name="Geometry/HGCalCommonData"/>
 <use name="Geometry/Records"/>
+<use name="HeterogeneousCore/AlpakaInterface"/>
 <use name="MagneticField/Engine"/>
 <use name="MagneticField/Records"/>
 <use name="PhysicsTools/ONNXRuntime"/>
@@ -24,5 +27,6 @@
 <use name="TrackingTools/TrajectoryState"/>
 <use name="fastjet"/>
 <library file="*.cc" name="RecoTICLLinkingPlugins">
+  <flags ALPAKA_BACKENDS="serial"/>
   <flags EDM_PLUGIN="1"/>
 </library>

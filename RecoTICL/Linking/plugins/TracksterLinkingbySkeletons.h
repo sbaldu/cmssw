@@ -9,6 +9,8 @@
 #include "MagneticField/Records/interface/IdealMagneticFieldRecord.h"
 #include "DataFormats/HGCalReco/interface/Trackster.h"
 #include "RecoLocalCalo/HGCalRecAlgos/interface/TICLGeomTools.h"
+#include "DataFormats/HGCalReco/interface/TilesHost.h"
+#include "RecoTICL/Common/interface/TilesCoordinates.h"
 #include "RecoTICL/Linking/interface/TracksterLinkingAlgoBase.h"
 #include "Geometry/HGCalCommonData/interface/HGCalDDDConstants.h"
 #include "Geometry/Records/interface/IdealGeometryRecord.h"

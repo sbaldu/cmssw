@@ -19,12 +19,16 @@
   <use name="Geometry/CaloTopology"/>
   <use name="Geometry/HGCalGeometry"/>
   <use name="Geometry/Records"/>
+  <use name="HeterogeneousCore/AlpakaInterface"/>
   <use name="RecoEcal/EgammaCoreTools"/>
   <use name="RecoLocalCalo/HGCalRecAlgos"/>
   <use name="RecoLocalCalo/HGCalRecProducers"/>
   <use name="RecoParticleFlow/PFClusterProducer"/>
   <use name="RecoTICL/LayerClustering"/>
+  <use name="alpaka"/>
   <use name="tbb"/>
+  <use name="xtd"/>
+  <flags ALPAKA_BACKENDS="serial"/>
   <flags EDM_PLUGIN="1"/>
 </library>
 

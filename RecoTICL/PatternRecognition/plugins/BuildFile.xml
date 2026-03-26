@@ -1,3 +1,5 @@
+<use name="alpaka"/>
+<use name="xtd"/>
 <use name="DataFormats/CaloRecHit"/>
 <use name="DataFormats/Candidate"/>
 <use name="DataFormats/Common"/>
@@ -10,6 +12,7 @@
 <use name="FWCore/Utilities"/>
 <use name="Geometry/CaloGeometry"/>
 <use name="Geometry/Records"/>
+<use name="HeterogeneousCore/AlpakaInterface"/>
 <use name="RecoLocalCalo/HGCalRecAlgos"/>
 <use name="RecoTICL/Common"/>
 <use name="RecoTICL/Inference"/>
@@ -17,5 +20,6 @@
 <use name="fastjet"/>
 <use name="tbb"/>
 <library file="*.cc" name="RecoTICLPatternRecognitionPlugins">
+  <flags ALPAKA_BACKENDS="serial"/>
   <flags EDM_PLUGIN="1"/>
 </library>

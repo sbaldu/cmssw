@@ -26,6 +26,8 @@ namespace cms {
   }
 }  // namespace cms
 
+#include "DataFormats/HGCalReco/interface/TilesHost.h"
+#include "RecoTICL/Common/interface/TilesCoordinates.h"
 #include "RecoTICL/Linking/interface/TracksterLinkingAlgoBase.h"
 #include "RecoTICL/Superclustering/interface/SuperclusteringDNNInputs.h"
 #include "DataFormats/HGCalReco/interface/TracksterFwd.h"
