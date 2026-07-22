@@ -254,3 +254,39 @@ TEST_CASE("SoAGenericView launching runtime exception") {
       Catch::Matchers::Message(
           "In constructor by column pointers: stride not equal between eigen columns: candidateDirection"));
 }
+
+// A SoAConstValue must give read-only access to its element, even when the SoAConstValue object itself is not const
+TEST_CASE("SoAConstValue access") {
+  using namespace cms::soa;
+
+  SECTION("Column") {
+    using Value = SoAValue<SoAColumnType::column, float, CacheLineSize::defaultSize>;
+    using ConstValue = SoAConstValue<SoAColumnType::column, float, CacheLineSize::defaultSize>;
+
+    STATIC_REQUIRE(std::is_same_v<decltype(std::declval<Value &>()()), float &>);
+    STATIC_REQUIRE(std::is_same_v<decltype(std::declval<ConstValue &>()()), float const &>);
+    STATIC_REQUIRE(std::is_same_v<decltype(&std::declval<ConstValue &>()), float const *>);
+
+    const float data[] = {1.f, 2.f, 3.f};
+    ConstValue value(1, data);
+    REQUIRE(value() == 2.f);
+    REQUIRE(&value == data + 1);
+  }
+
+  SECTION("Eigen column") {
+    using Vector = Eigen::Vector3d;
+    using Value = SoAValue<SoAColumnType::eigen, Vector, CacheLineSize::defaultSize>;
+    using ConstValue = SoAConstValue<SoAColumnType::eigen, Vector, CacheLineSize::defaultSize>;
+
+    STATIC_REQUIRE(std::is_same_v<decltype(std::declval<Value &>()()), Value::MapType &>);
+    STATIC_REQUIRE(std::is_same_v<decltype(std::declval<ConstValue &>()()), ConstValue::CMapType &>);
+    STATIC_REQUIRE(std::is_assignable_v<Value &, Vector>);
+
+    // two vectors, with their components stored two positions apart
+    double data[] = {1., 2., 3., 4., 5., 6.};
+    ConstValue value(1, data, 2);
+    REQUIRE(value()(0) == 2.);
+    REQUIRE(value()(1) == 4.);
+    REQUIRE(value()(2) == 6.);
+  }
+}
