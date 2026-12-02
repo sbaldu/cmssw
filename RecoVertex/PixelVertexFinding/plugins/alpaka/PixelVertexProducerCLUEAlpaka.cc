@@ -55,6 +55,10 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE {
               "Merge two clusters when the density saddle between them is above this fraction of the lower peak, "
               "in (0, 1]; <= 0 disables the merging");
 
+      desc.add<double>("maxChi2ForOutliers", 25.)
+          ->setComment(
+              "Before the vertex fit, iteratively remove from each vertex the tracks with a chi2 to its weighted mean "
+              "above this value (25 = 5 sigma, as the legacy DivisiveVertexFinder); <= 0 disables it");
       desc.add<bool>("doSplitting", true);
       desc.add<int>("maxVertices", 512);
 
@@ -89,6 +93,7 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE {
         throw edm::Exception(edm::errors::Configuration)
             << "mergeThreshold must be in (0, 1], or <= 0 to disable the merging";
 
+      params.maxChi2ForOutliers = config.getParameter<double>("maxChi2ForOutliers");
       params.doSplitting = config.getParameter<bool>("doSplitting");
       params.maxVertices = config.getParameter<int>("maxVertices");
       return params;

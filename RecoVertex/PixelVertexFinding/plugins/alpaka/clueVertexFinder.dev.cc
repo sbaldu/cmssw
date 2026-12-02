@@ -5,7 +5,8 @@
 //   2. CLUE clustering in 1D, with a density kernel that accounts for the z uncertainty of the
 //      tracks, and the optional persistence-based merging of the clusters
 //   3. conversion of the cluster indices to the conventions of the pixel vertex workspace
-//   4. vertex fit, splitting and sorting, shared with the other pixel vertex finders
+//   4. iterative rejection of the outlier tracks of each vertex, as in the legacy DivisiveVertexFinder
+//   5. vertex fit, splitting and sorting, shared with the other pixel vertex finders
 
 #include <algorithm>
 #include <cstddef>
@@ -44,6 +45,9 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE::clueVertexFinder {
     constexpr float maxChi2ForFirstFit = 50.f;  // reject the tracks contributing more than this to the vertex chi2
     constexpr float maxChi2ForFinalFit = 5000.f;
     constexpr float maxChi2ForSplit = 9.f;  // split the vertices with a chi2/ndof above this
+
+    // upper limit on the iterations of the outlier rejection, that usually converges in a few
+    constexpr int maxCleaningIterations = 10;
 
     // the fit, splitting and sorting kernels mark the tracks not associated to any vertex with an index > 9990
     constexpr int32_t noVertex = 9999;
@@ -156,6 +160,85 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE::clueVertexFinder {
       }
     };
 
+    // Iterative outlier rejection, as the Cluster1DCleaner of the legacy DivisiveVertexFinder: the z of
+    // each vertex is the 1/sigma^2 weighted mean of its tracks, the tracks with a chi2 to it above
+    // chi2Max are marked as not associated, and the procedure is repeated until no track is removed.
+    // A track is removed only if its vertex keeps at least one track within the cut, so that no
+    // vertex is left empty (the vertex fit requires at least one track per vertex).
+    // The CLUE clusters can contain displaced tracks or tracks from nearby pileup vertices: without
+    // this step they pull the weighted mean and the single chi2 cut of the vertex fit, applied to
+    // the biased mean, does not remove them.
+    // It runs in a single block, as it synchronises the threads across the vertices.
+    class CleanOutliersKernel {
+    public:
+      ALPAKA_FN_ACC void operator()(
+          Acc1D const& acc, VtxSoAView data, TrkSoAView trkdata, WsSoAView ws, float chi2Max, int maxIterations) const {
+        const uint32_t nt = ws.ntrks();
+        const uint32_t nv = ws.nvIntermediate();
+        float const* __restrict__ zt = ws.zt().data();
+        float const* __restrict__ ezt2 = ws.ezt2().data();
+        int32_t* __restrict__ iv = ws.iv().data();
+        // scratch space, overwritten by the vertex fit
+        float* __restrict__ zv = data.zv().data();
+        float* __restrict__ wv = data.wv().data();
+        int32_t* __restrict__ nKept = trkdata.ndof().data();
+
+        auto& removed = alpaka::declareSharedVar<int, __COUNTER__>(acc);
+
+        for (int iteration = 0; iteration < maxIterations; ++iteration) {
+          for (auto i : uniform_elements(acc, nv)) {
+            zv[i] = 0.f;
+            wv[i] = 0.f;
+            nKept[i] = 0;
+          }
+          if (once_per_block(acc))
+            removed = 0;
+          alpaka::syncBlockThreads(acc);
+
+          for (auto i : uniform_elements(acc, nt)) {
+            if (iv[i] > 9990)
+              continue;
+            const float w = 1.f / ezt2[i];
+            alpaka::atomicAdd(acc, &zv[iv[i]], zt[i] * w, alpaka::hierarchy::Threads{});
+            alpaka::atomicAdd(acc, &wv[iv[i]], w, alpaka::hierarchy::Threads{});
+          }
+          alpaka::syncBlockThreads(acc);
+
+          for (auto i : uniform_elements(acc, nv)) {
+            if (wv[i] > 0.f)
+              zv[i] /= wv[i];
+          }
+          alpaka::syncBlockThreads(acc);
+
+          for (auto i : uniform_elements(acc, nt)) {
+            if (iv[i] > 9990)
+              continue;
+            const float dz = zv[iv[i]] - zt[i];
+            if (dz * dz <= chi2Max * ezt2[i])
+              alpaka::atomicAdd(acc, &nKept[iv[i]], 1, alpaka::hierarchy::Threads{});
+          }
+          alpaka::syncBlockThreads(acc);
+
+          for (auto i : uniform_elements(acc, nt)) {
+            if (iv[i] > 9990)
+              continue;
+            const float dz = zv[iv[i]] - zt[i];
+            if (dz * dz > chi2Max * ezt2[i] and nKept[iv[i]] > 0) {
+              iv[i] = noVertex;
+              alpaka::atomicExch(acc, &removed, 1, alpaka::hierarchy::Threads{});
+            }
+          }
+          alpaka::syncBlockThreads(acc);
+
+          // the same value for all the threads of the block
+          const bool done = (removed == 0);
+          alpaka::syncBlockThreads(acc);
+          if (done)
+            break;
+        }
+      }
+    };
+
   }  // namespace
 
   reco::ZVertexSoACollection Algo::makeAsync(Queue& queue, ::reco::TrackSoAConstView const& tracks) const {
@@ -219,6 +302,15 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE::clueVertexFinder {
     const auto splitWorkDiv = make_workdiv<Acc1D>(1024, 128);
 
     using namespace ::ALPAKA_ACCELERATOR_NAMESPACE::vertexFinder;
+    if (params_.maxChi2ForOutliers > 0.f)
+      alpaka::exec<Acc1D>(queue,
+                          fitWorkDiv,
+                          CleanOutliersKernel{},
+                          data,
+                          trkdata,
+                          ws,
+                          params_.maxChi2ForOutliers,
+                          maxCleaningIterations);
     alpaka::exec<Acc1D>(queue, fitWorkDiv, FitVerticesKernel{}, data, trkdata, ws, maxChi2ForFirstFit);
     if (params_.doSplitting) {
       alpaka::exec<Acc1D>(queue, splitWorkDiv, SplitVerticesKernel{}, data, trkdata, ws, maxChi2ForSplit);

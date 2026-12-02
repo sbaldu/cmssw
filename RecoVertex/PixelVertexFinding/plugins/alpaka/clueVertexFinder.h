@@ -27,6 +27,7 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE::clueVertexFinder {
     float mergeThreshold;   // persistence-based merging of the clusters, in (0, 1]; <= 0 disables it
 
     // vertex fit and splitting
+    float maxChi2ForOutliers;  // iterative rejection of the tracks with a larger chi2 to their vertex; <= 0 disables it
     bool doSplitting;
     int maxVertices;
   };
