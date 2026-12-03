@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <limits>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -20,6 +21,7 @@
 #include "FWCore/ParameterSet/interface/allowedValues.h"
 #include "FWCore/Utilities/interface/EDMException.h"
 #include "FWCore/Utilities/interface/InputTag.h"
+#include "FWCore/Utilities/interface/StreamID.h"
 #include "Geometry/Records/interface/CaloGeometryRecord.h"
 #include "HeterogeneousCore/AlpakaCore/interface/alpaka/EDPutToken.h"
 #include "HeterogeneousCore/AlpakaCore/interface/alpaka/stream/FixedQueueEDProducer.h"
@@ -31,7 +33,8 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE {
 
   // Clusters the rechits of one HGCAL component, layer by layer, with CLUEstering: produces the layer cluster and the
   // seed flag of each rechit, and the number of layer clusters. The CLUEstering clusterer keeps its device buffers
-  // from one event to the next, so the queue, and with it the device, of each stream is fixed for its whole lifetime.
+  // from one event to the next, and allocates them for the queue of the stream, so the queue, and with it the device,
+  // of each stream is fixed for its whole lifetime, and the clusterer is created when the stream begins.
   class HGCalCLUEsteringLayerClustersProducer : public stream::FixedQueueEDProducer<> {
   public:
     HGCalCLUEsteringLayerClustersProducer(const edm::ParameterSet& config)
@@ -41,11 +44,21 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE {
               edm::InputTag(config.getParameter<edm::InputTag>("hgcalRecHitsSoA").label(), "layerSizes"))},
           recHitsClusteringToken_{produces()},
           detector_(config.getParameter<std::string>("detector")),
-          algo_{makeAlgo(config)} {
+          deltac_{config.getParameter<float>("deltac")},
+          kappa_{config.getParameter<float>("kappa")},
+          outlierDeltaFactor_{config.getParameter<float>("outlierDeltaFactor")} {
+      checkParameters();
       if (config.getParameter<bool>("extremesFromGeometry")) {
         geometryToken_ = esConsumes();
       }
     }
+
+    void beginStream(edm::StreamID, Queue queue) override {
+      algo_.emplace(queue, deltac_, kappa_, outlierDeltaFactor_, detector_ == "BH");
+    }
+
+    // Frees the buffers of the clusterer while the queue of the stream is still there
+    void endStream(Queue) override { algo_.reset(); }
 
     void produce(device::Event& iEvent, const device::EventSetup& iSetup) override {
       if (geometryToken_.isInitialized() and geometryWatcher_.check(iSetup)) {
@@ -64,7 +77,7 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE {
       // One row per rechit, like the rechit SoA
       HGCalSoARecHitsExtraDeviceCollection recHitsClustering(iEvent.queue(), nRecHits);
 
-      algo_.run(
+      algo_->run(
           iEvent.queue(), nRecHits, std::span<const uint32_t>(layerSizes), recHits.view(), recHitsClustering.view());
       iEvent.emplace(recHitsClusteringToken_, std::move(recHitsClustering));
     }
@@ -90,21 +103,16 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE {
 
   private:
     // CLUEstering divides by deltac and kappa, and needs the outlier distance at least the density radius
-    static HGCalCLUEsteringAlgoWrapper makeAlgo(const edm::ParameterSet& config) {
-      const float deltac = config.getParameter<float>("deltac");
-      const float kappa = config.getParameter<float>("kappa");
-      const float outlierDeltaFactor = config.getParameter<float>("outlierDeltaFactor");
-      if (not(deltac > 0.f) or not(kappa > 0.f)) {
+    void checkParameters() const {
+      if (not(deltac_ > 0.f) or not(kappa_ > 0.f)) {
         throw edm::Exception(edm::errors::Configuration) << "HGCalCLUEsteringLayerClustersProducer: 'deltac' ("
-                                                         << deltac << ") and 'kappa' (" << kappa << ") must be > 0.";
+                                                         << deltac_ << ") and 'kappa' (" << kappa_ << ") must be > 0.";
       }
-      if (not(outlierDeltaFactor >= 1.f)) {
+      if (not(outlierDeltaFactor_ >= 1.f)) {
         throw edm::Exception(edm::errors::Configuration)
-            << "HGCalCLUEsteringLayerClustersProducer: 'outlierDeltaFactor' (" << outlierDeltaFactor
+            << "HGCalCLUEsteringLayerClustersProducer: 'outlierDeltaFactor' (" << outlierDeltaFactor_
             << ") must be >= 1.";
       }
-      return HGCalCLUEsteringAlgoWrapper(
-          deltac, kappa, outlierDeltaFactor, config.getParameter<std::string>("detector") == "BH");
     }
 
     // Sets the ranges of the coordinates to the ones of the cells of the component: (x, y) for silicon, (eta, phi)
@@ -139,7 +147,7 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE {
         dim2 = {0.f, 2.f * static_cast<float>(M_PI)};
       }
       if (dim1.first < dim1.second and dim2.first < dim2.second) {
-        algo_.setExtremes(dim1, dim2);
+        algo_->setExtremes(dim1, dim2);
       }
     }
 
@@ -148,8 +156,12 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE {
     const device::EDPutToken<HGCalSoARecHitsExtraDeviceCollection> recHitsClusteringToken_;
     edm::ESGetToken<TICLGeomHost, CaloGeometryRecord> geometryToken_;
     const std::string detector_;
+    const float deltac_;
+    const float kappa_;
+    const float outlierDeltaFactor_;
     edm::ESWatcher<CaloGeometryRecord> geometryWatcher_;
-    HGCalCLUEsteringAlgoWrapper algo_;
+    // Created in beginStream, with the queue of the stream
+    std::optional<HGCalCLUEsteringAlgoWrapper> algo_;
   };
 
 }  // namespace ALPAKA_ACCELERATOR_NAMESPACE

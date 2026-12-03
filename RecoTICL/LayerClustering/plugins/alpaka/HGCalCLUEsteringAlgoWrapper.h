@@ -13,12 +13,14 @@
 namespace ALPAKA_ACCELERATOR_NAMESPACE {
 
   // Clusters the rechits of one HGCAL component with CLUEstering. The CLUEstering clusterer keeps its tile and seed
-  // buffers from one event to the next, so one object must be used by one stream only, always with the same queue
-  // (see stream::FixedQueueEDProducer).
+  // buffers from one event to the next, and allocates its device memory for the queue given to the constructor (with
+  // the device caching allocator of CMSSW on the GPUs), so one object must be used by one stream only, always with
+  // that queue (see stream::FixedQueueEDProducer).
   class HGCalCLUEsteringAlgoWrapper {
   public:
     // The scintillator rechits cluster in (eta, phi), with a periodic phi in [0, 2 pi)
-    HGCalCLUEsteringAlgoWrapper(float dc, float kappa, float outlierDeltaFactor, bool isScintillator);
+    HGCalCLUEsteringAlgoWrapper(
+        Queue const& queue, float dc, float kappa, float outlierDeltaFactor, bool isScintillator);
     ~HGCalCLUEsteringAlgoWrapper();
     HGCalCLUEsteringAlgoWrapper(const HGCalCLUEsteringAlgoWrapper&) = delete;
     HGCalCLUEsteringAlgoWrapper& operator=(const HGCalCLUEsteringAlgoWrapper&) = delete;
