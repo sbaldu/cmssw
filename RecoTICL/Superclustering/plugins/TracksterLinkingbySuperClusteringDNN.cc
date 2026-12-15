@@ -126,44 +126,12 @@ void TracksterLinkingbySuperClusteringDNN::linkTracksters(
     std::vector<std::vector<unsigned int>>& linkedTracksterIdToInputTracksterId) {
   auto const& inputTracksters = input.tracksters;
   const auto tracksterCount = static_cast<unsigned int>(inputTracksters.size());
-  if (tracksterCount == 0)
+  if (tracksterCount == 0) {
     return;
-
-  std::cout << "inside clustering with DNN\n";
+  }
 
   using Acc = alpaka_serial_sync::Acc1D;
 
-  // For now we use all input tracksters for superclustering. At some point there might be a filter here for EM tracksters (electromagnetic identification with DNN ?)
-  // auto const& inputTracksters = input.tracksters;
-  // const unsigned int tracksterCount = inputTracksters.size();
-
-  // /* Sorting tracksters by decreasing order of pT (out-of-place sort).
-  // inputTracksters[trackstersIndicesPt[0]], ..., inputTracksters[trackstersIndicesPt[N]] makes a list of tracksters sorted by decreasing pT
-  // Indices into this pT sorted collection will have the suffix _pt. Thus inputTracksters[index] and inputTracksters[trackstersIndicesPt[index_pt]] are correct
-  // */
-  // std::vector<unsigned int> trackstersIndicesPt(inputTracksters.size());
-  // std::iota(trackstersIndicesPt.begin(), trackstersIndicesPt.end(), 0);
-  // std::stable_sort(
-  //     trackstersIndicesPt.begin(), trackstersIndicesPt.end(), [&inputTracksters](unsigned int i1, unsigned int i2) {
-  //       return inputTracksters[i1].raw_pt() > inputTracksters[i2].raw_pt();
-  //     });
-
-  // /* Evaluate in minibatches since running with trackster count = 3000 leads to a short-lived ~15GB memory allocation
-  // Also we do not know in advance how many superclustering candidate pairs there are going to be
-  // The batch size needs to be rounded to featureCount
-  // */
-  // const unsigned int miniBatchSize =
-  //     static_cast<unsigned int>(inferenceBatchSize_) / dnnInputs_->featureCount() * dnnInputs_->featureCount();
-
-  // std::vector<std::vector<float>>
-  //     inputTensorBatches;  // DNN input features tensors, in minibatches. Outer array : minibatches, inner array : 2D (flattened) array of features (indexed by batchIndex, featureId)
-  // // How far along in the latest tensor of inputTensorBatches are we. Set to miniBatchSize to trigger the creation of the tensor batch on first run
-  // unsigned int candidateIndexInCurrentBatch = miniBatchSize;
-  // // List of all (ts_seed_id; ts_cand_id) selected for DNN inference (same layout as inputTensorBatches)
-  // // Index is in global trackster collection (not pt ordered collection)
-  // std::vector<std::vector<std::pair<unsigned int, unsigned int>>> tracksterIndicesUsedInDNN;
-
-  // Use TracksterTiles to speed up search of tracksters in eta-phi window. One per endcap
   std::vector<unsigned int> trackstersIndicesPt(tracksterCount);
   std::iota(trackstersIndicesPt.begin(), trackstersIndicesPt.end(), 0u);
   std::stable_sort(
@@ -171,6 +139,7 @@ void TracksterLinkingbySuperClusteringDNN::linkTracksters(
         return inputTracksters[a].raw_pt() > inputTracksters[b].raw_pt();
       });
 
+  // Use TracksterTiles to speed up search of tracksters in eta-phi window. One per endcap
   ticl::TilesCoordinates tiles_coords(inputTracksters.size());
   for (auto i = 0u; i < inputTracksters.size(); ++i) {
     Trackster const& ts = inputTracksters[trackstersIndicesPt[i]];

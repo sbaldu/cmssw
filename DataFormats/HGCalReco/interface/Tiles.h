@@ -29,8 +29,6 @@ namespace ticl {
     constexpr LayerTilesView() = default;
     constexpr LayerTilesView(::ticl::AssociationMapConstView<> assoc_view) : associations{assoc_view} {}
 
-    // ALPAKA_FN_ACC auto keys() const { return associations.keys(); }
-
     ALPAKA_FN_ACC auto operator[](std::size_t idx) const { return associations[idx]; }
     ALPAKA_FN_ACC auto operator[](std::size_t idx) { return associations[idx]; }
 
@@ -147,7 +145,6 @@ namespace ticl {
     ALPAKA_FN_HOST auto view() { return View(m_associations.view()); }
 
     // TODO: do we want to be able to clear them?
-    // void clear(Queue& queue);
 
   private:
     PortableCollection<TDev, ::ticl::AssociationMap<>> m_associations;
@@ -196,12 +193,6 @@ namespace ticl {
       std::ranges::transform(m_layer_tiles, views.begin(), [](const auto& layerTile) { return layerTile.view(); });
       return views;
     }
-
-    //    auto view() const {
-    //      std::array<la, N> views;
-    //      std::ranges::transform(m_layer_tiles, views.begin(), [](const auto& layerTile) { return layerTile.view(); });
-    //      return views;
-    //    }
 
   private:
     std::array<LayerTilesType, N> m_layer_tiles;
