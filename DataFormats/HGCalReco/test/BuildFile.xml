@@ -1,3 +1,11 @@
+<bin name="testTiles" file="Tiles_t.cpp">
+  <use name="alpaka"/>
+  <use name="catch2"/>
+  <use name="xtd"/>
+  <use name="DataFormats/HGCalReco"/>
+  <use name="HeterogeneousCore/AlpakaInterface"/>
+  <flags ALPAKA_BACKENDS="serial"/>
+</bin>
 <bin name="testInterpretationHypotheses" file="InterpretationHypotheses_t.cpp">
   <use name="catch2"/>
   <use name="DataFormats/HGCalReco"/>
