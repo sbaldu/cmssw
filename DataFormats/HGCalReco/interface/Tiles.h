@@ -121,10 +121,10 @@ namespace ticl {
     explicit LayerTiles() noexcept : m_associations(edm::Uninitialized{}) {}
     explicit LayerTiles(edm::Uninitialized init) noexcept : m_associations(init) {}
     template <typename TQueue>
-    LayerTiles(TQueue& queue, std::integral auto nvalues) : m_associations(queue, nvalues, T::nBins) {}
+    LayerTiles(TQueue& queue, std::integral auto nvalues) : m_associations(queue, T::nBins, nvalues) {}
     LayerTiles(std::integral auto nvalues)
       requires std::same_as<TDev, alpaka::DevCpu>
-        : m_associations(cms::alpakatools::host(), nvalues, T::nBins) {}
+        : m_associations(cms::alpakatools::host(), T::nBins, nvalues) {}
 
     template <typename TAcc, typename TQueue>
     ALPAKA_FN_HOST void fill(TQueue& queue,

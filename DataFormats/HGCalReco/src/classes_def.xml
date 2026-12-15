@@ -100,6 +100,12 @@
   <class name="HGCalSoARecHitsExtra"/>
   <class name="edm::Wrapper<HGCalSoARecHitsExtraHostCollection>" splitLevel="0"/>
 
+  <!-- SoA layouts of ticl::AssociationMap<>, used by the tiles; they must be listed before the collections -->
+  <class name="ticl::AssociationMapLayout<unsigned int, unsigned int>::ContentBuffersLayout<128, false>"/>
+  <class name="ticl::AssociationMapLayout<unsigned int, unsigned int>::OffsetBufferLayout<128, false>"/>
+  <class name="ticl::AssociationMapLayout<unsigned int, unsigned int>::OffsetsLayout<128, false>"/>
+  <class name="ticl::AssociationMapLayout<unsigned int, unsigned int>::Layout<128, false>"/>
+
   <class name="ticl::TICLLayerTilesHost"/>
   <class name="ticl::TICLLayerTilesHost::LayerTilesType"/>
   <class name="ticl::TICLLayerTilesHost::Collection"/>
